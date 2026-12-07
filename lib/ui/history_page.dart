@@ -629,7 +629,7 @@ class _HistoryPageState extends ResetableState<HistoryPage>
                   return Column(
                     children: [
                       _DayHeader(
-                        date: _selectedDateOrMonth,
+                        date: dayMeta.date,
                         count: dayMeta.records.length,
                       ),
                       const SizedBox(height: 4),
