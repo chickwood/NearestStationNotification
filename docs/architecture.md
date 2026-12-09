@@ -70,7 +70,7 @@ Test
 | `lib/ui/widgets/app_bar_action.dart` | `AppBarAction`：AppBar 动作按钮的统一封装 |
 | `lib/ui/widgets/app_bar_menu.dart` | `AppBarMenu`：AppBar 菜单按钮的统一封装 |
 | `lib/ui/widgets/background_task_widget.dart` | `BackgroundTask`：Android 后台任务包裹层 |
-| `lib/ui/widgets/fade_scroll_widget.dart` | `FadeScrollWidget`：列表上下边缘渐隐，按滚动余量显示 `ShaderMask` 雾层 |
+| `lib/ui/widgets/overflow_scroll_hint_widget.dart` | `OverflowScrollHintWidget`：内容溢出时短暂显示底部向下箭头，滚动或超时后淡出 |
 | `lib/ui/widgets/resetable_state.dart` | `ResetableState`：页面局部刷新基类 |
 | `lib/l10n.dart` | 中 / 日 / 英文本、locale 严格解析 |
 | `lib/common.dart` | 常量、几何计算、数据类与枚举 |
@@ -786,7 +786,8 @@ ZIP 限制与规则：
 - 日历对话框背景与导入确认对话框一致（`colorScheme.surface`）；按钮三态：选中月/日（当前展示月/日）为蓝色外框 + 淡蓝色底色 + `grey800` 文字；可选月/日为 `grey300` 外框 + 白色底色 + `grey800` 文字；不可选月/日为无外框 + 无背景 + `grey500` 文字
 - 日历选择器接口：`showHistoryDatePicker(context, {availableMonths, availableDates, initialMonth, selectedDate, now})` 返回 `yyyyMMdd` / `yyyyMM` / `null`；`availableDates` 只约束当前月日期
 - 切换模式 / 月份时递增 `_loadGeneration`，丢弃旧结果，清空旧数据、日索引与区块缓存
-- 月模式懒构建：维护 `_DayMeta`（date / records / blockCount）与 `_TimelineIndex`（`starts` 前缀数组 + 二分 + `itemCount`），用 `CustomScrollView` + `SliverList.builder`；日期头占 1 项，其余为记录或区块；不预生成逐条 entry，不构建整月 / 整天 `Column`
+- 按 `_DayMeta` 将日期拆为 `SliverMainAxisGroup`；每组以固定高度 `SliverPersistentHeader(pinned: true)` 日期头开头，下一组标题在组边界推动并替换当前吸顶标题；日模式只有一组，月模式逐日吸顶切换
+- 每个日期的记录 / 区块使用独立 `SliverList.separated` 懒构建；不预生成逐条 entry，不构建整月 / 整天 `Column`
 - `blockCount` 在月缓存加载时按日扫描一次；`_blocksByDay` 只在区块视图首次显示某日时构建；合并展示切换时清空区块缓存
 - 逐条展示（默认）或 5 分钟窗口展示（`historyMergeView`）；每个车站独立按该站首条记录起算固定 5 分钟窗口；窗口按窗口内最后一条记录时间降序排列（同时间按起点降序、gcd 升序）；窗口内记录按时间降序，全部展开显示，无展开/收起交互
 - 条目编号：每个日期独立，按页面从下到上倒序编号，最下方为 1，越往上越大；逐条展示按记录编号（同日同 epoch 沿用 `HistoryRecord.mergeDedup` 的 `(epoch, gcd, key)` 升序），5 分钟分组展示按块自身顺序编号（同一块使用同一个编号）；月模式每个日期独立，日模式合入 pending 后重新编号；编号始终按当天全部记录或全部块计算，不受滚动与可见范围影响
@@ -809,12 +810,10 @@ ZIP 限制与规则：
 - `AppBarAction` / `AppBarMenu`：AppBar 动作按钮与菜单按钮的统一封装（白色图标、浅蓝禁用色、40×40 命中区）；仅负责外观与交互尺寸，不读取业务状态。
 - `BackgroundTask`：Android 后台任务包裹层，`keepBackgroundTask` 由 HomePage 按运行状态传入。
 - `ResetableState`：页面 `State` 基类，提供 `resetState()`；供订阅 `ValueNotifier` 的页面做局部刷新，不持有业务数据。
-- `FadeScrollWidget`：列表上下边缘渐隐提示，用于 HomePage 站点列表（`ListView.separated`）与 HistoryPage 历史列表（`CustomScrollView`）。
-  - 参数：`controller`、`child`、`fadeExtent`（默认 28）、`edgeOpacity`（默认 0.25）。
-  - 通过 `ScrollController` 与 `ScrollMetricsNotification` 判断上下是否还有隐藏内容（阈值 4px）；仅在状态变化时 `setState`，内容尺寸变化后经 post-frame 重算。
-  - 渲染使用 `ShaderMask(BlendMode.dstIn)`：alpha 1 保留内容，`edgeOpacity` 为最边缘保留的最小比例（0.25 即遮挡 75%）；两端均无隐藏内容时不建图层。
-  - 渐变色只取 `scaffoldBackgroundColor` 的 alpha，RGB 不参与遮罩；6 段 alpha（端点 → 抬升 65% → 完全保留）使浓度在边缘停留，过渡比线性自然。
-  - 不负责滚动定位、点击滚动、列表数据与布局。
+- `OverflowScrollHintWidget`：HomePage 站点列表与 HistoryPage 历史列表的内容溢出提示；内容溢出后在底部短暂显示纯视觉向下箭头，用户开始滚动或 2.4 秒超时后淡出。
+  - 根据 `ScrollMetricsNotification` 在布局后检测 `maxScrollExtent > minScrollExtent`，异步内容增长跨过视口时也能触发。
+  - HomePage 在每次从不溢出转为溢出时提示，覆盖定位结果由少变多；HistoryPage 每次新建页面最多提示一次。
+  - 箭头忽略指针事件并排除读屏语义，不拦截列表滚动；不负责滚动定位、列表数据与布局。
 
 ---
 

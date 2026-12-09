@@ -140,7 +140,11 @@ class _HistoryDatePickerDialogState extends State<_HistoryDatePickerDialog> {
               child: Center(
                 child: Text(
                   '$_year',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: TextStyle(
+                    color: Colors.grey.shade800,
+                    fontSize: 16.0,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
@@ -231,7 +235,11 @@ class _HistoryDatePickerDialogState extends State<_HistoryDatePickerDialog> {
               child: Center(
                 child: Text(
                   ml10n.formatMonthYear(DateTime(year, month)),
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: TextStyle(
+                    color: Colors.grey.shade800,
+                    fontSize: 16.0,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
             ),
@@ -246,7 +254,10 @@ class _HistoryDatePickerDialogState extends State<_HistoryDatePickerDialog> {
                 child: Center(
                   child: Text(
                     ml10n.narrowWeekdays[(firstWeekday + i) % 7],
-                    style: Theme.of(context).textTheme.labelSmall,
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontSize: 12.0,
+                    ),
                   ),
                 ),
               ),

@@ -20,7 +20,7 @@ import 'settings_page.dart';
 import 'widgets/app_bar_action.dart';
 import 'widgets/app_bar_menu.dart';
 import 'widgets/background_task_widget.dart';
-import 'widgets/fade_scroll_widget.dart';
+import 'widgets/overflow_scroll_hint_widget.dart';
 import 'widgets/resetable_state.dart';
 
 class HomePage extends StatefulWidget {
@@ -599,8 +599,9 @@ class _HomePageState extends ResetableState<HomePage>
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: FadeScrollWidget(
+              child: OverflowScrollHintWidget(
                 controller: _fadeScrollController,
+                repeatOnOverflow: true,
                 child: ListView.separated(
                   controller: _fadeScrollController,
                   itemCount: _coordinator!.stationResults!.length,

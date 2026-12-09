@@ -59,7 +59,7 @@ class NearestStationNotificationApp extends StatelessWidget {
         // darkTheme: ThemeData(
         //   brightness: Brightness.dark,
         //   primarySwatch: Colors.blue,
-        //   scaffoldBackgroundColor: Colors.grey.shade900,
+        //   scaffoldBackgroundColor: Colors.grey.shade800,
         // ),
         // themeMode: ThemeMode.system,
         localizationsDelegates: const [

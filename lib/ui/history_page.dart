@@ -13,7 +13,7 @@ import '../manager/station_manager.dart';
 import '../service/history_backup_service.dart';
 import 'history_date_picker.dart';
 import 'widgets/app_bar_action.dart';
-import 'widgets/fade_scroll_widget.dart';
+import 'widgets/overflow_scroll_hint_widget.dart';
 import 'widgets/resetable_state.dart';
 
 class HistoryPage extends StatefulWidget {
@@ -500,6 +500,26 @@ class _HistoryPageState extends ResetableState<HistoryPage>
     return blocks;
   }
 
+  Widget _buildDayItem(_DayMeta dayMeta, int contentIndex, bool mergeView) {
+    if (mergeView) {
+      final blocks = _blocksForDay(dayMeta.date, dayMeta.records);
+      if (contentIndex >= blocks.length) return const SizedBox.shrink();
+      final block = blocks[contentIndex];
+      return _HistoryBlockCard(
+        key: ValueKey('${dayMeta.date}-${block.gcd}-${block.startEpoch}'),
+        index: blocks.length - contentIndex,
+        records: block.records,
+        nameCache: _nameCache,
+      );
+    }
+
+    return _HistoryBlockCard(
+      index: dayMeta.records.length - contentIndex,
+      records: [dayMeta.records[dayMeta.records.length - 1 - contentIndex]],
+      nameCache: _nameCache,
+    );
+  }
+
   // ── 描画 ────────────────────────────────────────────────────────
 
   @override
@@ -552,7 +572,7 @@ class _HistoryPageState extends ResetableState<HistoryPage>
                   _runningAction == HistoryBackupAction.export
                       ? l10n.historyExporting
                       : l10n.historyImporting,
-                  style: TextStyle(color: Colors.grey.shade700, fontSize: 12.0),
+                  style: TextStyle(color: Colors.grey.shade600, fontSize: 12.0),
                 ),
               ),
             LinearProgressIndicator(
@@ -611,79 +631,39 @@ class _HistoryPageState extends ResetableState<HistoryPage>
     }
 
     final mergeView = monthCache.mergeView;
-    final timelineIndex = monthCache.timelineIndex;
     return Expanded(
-      child: FadeScrollWidget(
+      child: OverflowScrollHintWidget(
         controller: _fadeScrollController,
         child: CustomScrollView(
           controller: _fadeScrollController,
           slivers: [
-            SliverList.separated(
-              itemCount: timelineIndex.total,
-              itemBuilder: (_, index) {
-                final dayIndex = timelineIndex.dayIndexOf(index);
-                final dayMeta = dayMetas[dayIndex];
-                final offset = index - timelineIndex.days[dayIndex];
-
-                if (offset == 0) {
-                  return Column(
-                    children: [
-                      _DayHeader(
-                        date: dayMeta.date,
-                        count: dayMeta.records.length,
-                      ),
-                      const SizedBox(height: 4),
-                    ],
-                  );
-                }
-
-                final contentIndex = offset - 1;
-
-                if (mergeView) {
-                  final blocks = _blocksForDay(dayMeta.date, dayMeta.records);
-                  if (contentIndex >= blocks.length) {
-                    return const SizedBox.shrink();
-                  }
-                  final block = blocks[contentIndex];
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _HistoryBlockCard(
-                        key: ValueKey(
-                          '${dayMeta.date}-${block.gcd}-${block.startEpoch}',
-                        ),
-                        index: blocks.length - contentIndex,
-                        records: block.records,
-                        nameCache: _nameCache,
-                      ),
-                    ],
-                  );
-                } else {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _HistoryBlockCard(
-                        index: dayMeta.records.length - contentIndex,
-                        records: [
-                          dayMeta.records[dayMeta.records.length -
-                              1 -
-                              contentIndex],
-                        ],
-                        nameCache: _nameCache,
-                      ),
-                    ],
-                  );
-                }
-              },
-              separatorBuilder: (_, _) {
-                return const SizedBox(height: 4);
-              },
-            ),
+            for (final dayMeta in dayMetas)
+              SliverMainAxisGroup(
+                slivers: [
+                  _buildDayHeaderSliver(dayMeta),
+                  SliverList.separated(
+                    itemCount: mergeView
+                        ? dayMeta.blockCount
+                        : dayMeta.records.length,
+                    itemBuilder: (_, index) =>
+                        _buildDayItem(dayMeta, index, mergeView),
+                    separatorBuilder: (_, _) => const SizedBox(height: 4),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
     );
   }
+
+  Widget _buildDayHeaderSliver(_DayMeta dayMeta) => SliverPersistentHeader(
+    pinned: true,
+    delegate: _DayHeaderDelegate(
+      date: dayMeta.date,
+      count: dayMeta.records.length,
+    ),
+  );
 }
 
 // ── 月キャッシュ / 日次索引 ────────────────────────────────────────
@@ -702,10 +682,9 @@ class _DayMeta {
 
 class _MonthCache {
   final List<_DayMeta> dayMetas;
-  final _TimelineIndex timelineIndex;
   final bool mergeView;
 
-  const _MonthCache._(this.dayMetas, this.timelineIndex, this.mergeView);
+  const _MonthCache._(this.dayMetas, this.mergeView);
 
   factory _MonthCache.build(List<HistoryRecord> records, bool mergeView) {
     final grouped = <int, List<HistoryRecord>>{};
@@ -725,54 +704,11 @@ class _MonthCache {
         ),
     ];
 
-    return _MonthCache._(
-      days,
-      _TimelineIndex.build(days, mergeView),
-      mergeView,
-    );
+    return _MonthCache._(days, mergeView);
   }
 
-  _MonthCache withMergeView(bool mergeView) => _MonthCache._(
-    dayMetas,
-    _TimelineIndex.build(dayMetas, mergeView),
-    mergeView,
-  );
-}
-
-class _TimelineIndex {
-  final List<int> days;
-  final int total;
-
-  const _TimelineIndex._(this.days, this.total);
-
-  factory _TimelineIndex.build(List<_DayMeta> dayMetas, bool mergeView) {
-    final days = List<int>.filled(dayMetas.length + 1, 0);
-    var total = 0;
-
-    for (var i = 0; i < dayMetas.length; i++) {
-      days[i] = total;
-      total +=
-          1 + (mergeView ? dayMetas[i].blockCount : dayMetas[i].records.length);
-    }
-    days[dayMetas.length] = total;
-
-    return _TimelineIndex._(days, total);
-  }
-
-  int dayIndexOf(int itemIndex) {
-    var low = 0;
-    var high = days.length - 2;
-
-    while (low < high) {
-      final mid = (low + high + 1) >> 1;
-      if (days[mid] <= itemIndex) {
-        low = mid;
-      } else {
-        high = mid - 1;
-      }
-    }
-    return low;
-  }
+  _MonthCache withMergeView(bool mergeView) =>
+      _MonthCache._(dayMetas, mergeView);
 }
 
 // ── 日付ヘッダー ──────────────────────────────────────────────────
@@ -814,6 +750,37 @@ class _DayHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DayHeaderDelegate extends SliverPersistentHeaderDelegate {
+  static const double extent = 24;
+
+  final int date;
+  final int count;
+
+  const _DayHeaderDelegate({required this.date, required this.count});
+
+  @override
+  double get minExtent => extent;
+
+  @override
+  double get maxExtent => extent;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => Container(
+    color: Colors.grey.shade50,
+    alignment: Alignment.bottomLeft,
+    padding: const EdgeInsets.only(bottom: 4),
+    child: _DayHeader(date: date, count: count),
+  );
+
+  @override
+  bool shouldRebuild(covariant _DayHeaderDelegate oldDelegate) =>
+      date != oldDelegate.date || count != oldDelegate.count;
 }
 
 // ── 5分ブロック ───────────────────────────────────────────────────
@@ -1010,7 +977,7 @@ class _HistoryStationTile extends StatelessWidget {
                 child: Text(
                   '$index',
                   style: TextStyle(
-                    color: Colors.grey.shade700,
+                    color: Colors.grey.shade800,
                     fontSize: 12.0,
                     fontWeight: FontWeight.bold,
                   ),
