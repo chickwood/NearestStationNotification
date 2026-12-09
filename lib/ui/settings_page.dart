@@ -166,7 +166,7 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                _CheckboxRow(
+                _SwitchRow(
                   label: l10n.settingsHistoryEnabled,
                   value: _draft.historyEnabled,
                   onChanged: (v) => setState(() {
@@ -177,7 +177,7 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   }),
                 ),
                 const SizedBox(height: 4),
-                _CheckboxRow(
+                _SwitchRow(
                   label: l10n.settingsHistoryMergeView,
                   value: _draft.historyEnabled && _draft.historyMergeView,
                   onChanged: (v) => setState(() {
@@ -251,13 +251,13 @@ class _SegmentedRow<T> extends StatelessWidget {
   }
 }
 
-class _CheckboxRow extends StatelessWidget {
+class _SwitchRow extends StatelessWidget {
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
   final bool enabled;
 
-  const _CheckboxRow({
+  const _SwitchRow({
     required this.label,
     required this.value,
     required this.onChanged,
