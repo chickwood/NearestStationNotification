@@ -183,7 +183,6 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   onChanged: (v) => setState(() {
                     _draft = _draft.copyWith(historyMergeView: v);
                   }),
-                  addPaddingLeft: 24,
                   enabled: _draft.historyEnabled,
                 ),
               ],
@@ -212,61 +211,42 @@ class _SegmentedRow<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: values.map((v) {
-        final isSelected = v == selected;
-        return Expanded(
-          child: GestureDetector(
-            onTap: () => onChanged(v),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade200,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: values.map((v) {
+          final isSelected = v == selected;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => onChanged(v),
               child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
-                  color: isSelected ? const Color(0xFFDCECFF) : Colors.white,
-                  border: Border.all(
-                    color: isSelected
-                        ? const Color(0xFF4080FF)
-                        : Colors.grey.shade300,
-                  ),
+                  color: isSelected
+                      ? const Color(0xFF4080FF)
+                      : Colors.transparent,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isSelected
-                            ? Icons.radio_button_checked
-                            : Icons.radio_button_unchecked,
-                        color: isSelected
-                            ? const Color(0xFF4080FF)
-                            : Colors.grey,
-                        size: 20,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          labelOf(v),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.grey.shade800,
-                            fontSize: 12.0,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
+                alignment: Alignment.center,
+                child: Text(
+                  labelOf(v),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : Colors.grey.shade800,
+                    fontSize: 12.0,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
             ),
-          ),
-        );
-      }).toList(),
+          );
+        }).toList(),
+      ),
     );
   }
 }
@@ -275,14 +255,12 @@ class _CheckboxRow extends StatelessWidget {
   final String label;
   final bool value;
   final ValueChanged<bool> onChanged;
-  final double addPaddingLeft;
   final bool enabled;
 
   const _CheckboxRow({
     required this.label,
     required this.value,
     required this.onChanged,
-    this.addPaddingLeft = 0,
     this.enabled = true,
   });
 
@@ -294,47 +272,32 @@ class _CheckboxRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: enabled ? () => onChanged(!value) : null,
       child: Padding(
-        padding: EdgeInsets.only(left: 2 + addPaddingLeft, right: 2),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: active
-                ? const Color(0xFFDCECFF)
-                : enabled
-                ? Colors.white
-                : Colors.transparent,
-            border: Border.all(
-              color: active
-                  ? const Color(0xFF4080FF)
-                  : enabled
-                  ? Colors.grey.shade300
-                  : Colors.transparent,
-            ),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                active ? Icons.check_box : Icons.check_box_outline_blank,
-                color: active
-                    ? const Color(0xFF4080FF)
-                    : enabled
-                    ? Colors.grey
-                    : Colors.grey.shade300,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: enabled ? Colors.grey.shade800 : Colors.grey,
-                    fontSize: 12.0,
-                  ),
+        padding: const EdgeInsets.all(4),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: enabled ? Colors.grey.shade800 : Colors.grey,
+                  fontSize: 12.0,
                 ),
               ),
-            ],
-          ),
+            ),
+            SizedBox(
+              height: 20.0,
+              child: Transform.scale(
+                scale: 0.75,
+                alignment: Alignment.centerRight,
+                child: Switch(
+                  value: active,
+                  activeTrackColor: const Color(0xFF4080FF),
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  onChanged: enabled ? onChanged : null,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
