@@ -36,10 +36,10 @@ jobs:
 
       # 2. 物理初始化 Java 环境（根据 build.gradle.kts 锁定 JDK 21）
       - name: Setup Java JDK
-        uses: actions/setup-java@v6.2.0
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '25'
 
       # 3. 物理初始化 Flutter 环境（直接锁定稳定版）
       - name: Flutter action
@@ -100,9 +100,9 @@ jobs:
           done
           ls -l dist
 
-      # 8. 瞬间抓取产物并物理发布到 GitHub Releases
-      - name: Create Release and Upload Asset
-        uses: softprops/action-gh-release@v3.0.4
+      # 8. 抓取产物并物理发布到 GitHub Releases
+      - name: GH Release
+        uses: softprops/action-gh-release@v3.0.5
         with:
           # 动态将 Release 的标题设置为对应的 Git Tag 名称（如 Release v1.0.0）
           name: "Release ${{ github.ref_name }}"
