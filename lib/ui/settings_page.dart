@@ -185,6 +185,39 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   }),
                   enabled: _draft.historyEnabled,
                 ),
+                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    alignment: Alignment.centerLeft,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFDCECFF),
+                      border: Border.all(color: const Color(0xFF4080FF)),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.info, color: Color(0xFF4080FF)),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            l10n.settingsNotice,
+                            style: TextStyle(
+                              color: Colors.grey.shade800,
+                              fontSize: 12.0,
+                            ),
+                            softWrap: true,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

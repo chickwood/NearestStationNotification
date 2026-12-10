@@ -21,13 +21,14 @@ class OverflowScrollHintWidget extends StatefulWidget {
 
 class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
     with SingleTickerProviderStateMixin {
-  static const _hintDuration = Duration(milliseconds: 2400);
+  static const _hintDuration = Duration(milliseconds: 1900);
   static const _fadeDuration = Duration(milliseconds: 250);
-  static const _motionDuration = Duration(milliseconds: 450);
+  static const _motionDuration = Duration(milliseconds: 1000);
   static const _scrollThreshold = 0.5;
 
   late final AnimationController _motionController;
   late final Animation<double> _verticalOffset;
+  late final Animation<double> _motionOpacity;
   Timer? _hintTimer;
   bool _isOverflowing = false;
   bool _hasShownHint = false;
@@ -41,9 +42,27 @@ class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
       vsync: this,
       duration: _motionDuration,
     );
-    _verticalOffset = Tween<double>(begin: 0, end: 5).animate(
+    _verticalOffset = Tween<double>(begin: 0, end: -64).animate(
       CurvedAnimation(parent: _motionController, curve: Curves.easeInOut),
     );
+    _motionOpacity = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 0,
+          end: 1,
+        ).chain(CurveTween(curve: Curves.easeOut)),
+        weight: 12,
+      ),
+      TweenSequenceItem(tween: ConstantTween<double>(1), weight: 58),
+      TweenSequenceItem(
+        tween: Tween<double>(
+          begin: 1,
+          end: 0,
+        ).chain(CurveTween(curve: Curves.easeIn)),
+        weight: 20,
+      ),
+      TweenSequenceItem(tween: ConstantTween<double>(0), weight: 10),
+    ]).animate(_motionController);
     widget.controller.addListener(_handleScroll);
     _scheduleOverflowCheck();
   }
@@ -105,7 +124,7 @@ class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
   void _showHint() {
     _hintTimer?.cancel();
     if (!_hintVisible) setState(() => _hintVisible = true);
-    _motionController.repeat(reverse: true);
+    _motionController.repeat();
     _hintTimer = Timer(_hintDuration, _hideHint);
   }
 
@@ -125,7 +144,6 @@ class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
         return false;
       },
       child: Stack(
-        alignment: Alignment.bottomCenter,
         children: [
           Positioned.fill(child: widget.child),
           Positioned.fill(
@@ -137,15 +155,25 @@ class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
                     opacity: _hintVisible ? 1 : 0,
                     duration: _fadeDuration,
                     child: AnimatedBuilder(
-                      animation: _verticalOffset,
+                      animation: _motionController,
                       child: Icon(
                         Icons.keyboard_double_arrow_up,
                         size: 40,
                         color: Colors.grey.shade600,
+                        shadows: [
+                          Shadow(
+                            color: Colors.white,
+                            blurRadius: 8,
+                            offset: Offset.zero,
+                          ),
+                        ],
                       ),
-                      builder: (_, child) => Transform.translate(
-                        offset: Offset(0, _verticalOffset.value),
-                        child: child,
+                      builder: (_, child) => Opacity(
+                        opacity: _motionOpacity.value,
+                        child: Transform.translate(
+                          offset: Offset(0, _verticalOffset.value),
+                          child: child,
+                        ),
                       ),
                     ),
                   ),

@@ -287,6 +287,19 @@ class L10n {
     return 'Merge repeat switches within 5 minutes';
   }
 
+  String get settingsNotice {
+    if (_isJa) {
+      return '位置情報サービスの頻繁な再起動を避けるため、設定の変更はすぐには反映されません。\n'
+          '右上の保存をクリックして反映。';
+    }
+    if (_isZhHans) {
+      return '为避免定位服务频繁重启，设置更改不会立即生效。\n'
+          '点击右上角的保存按钮以应用更改。';
+    }
+    return 'To avoid restarting the location service too frequently, changes made here are not applied immediately.\n'
+        'Tap save in the title bar to apply changes.';
+  }
+
   String historyMergeViewState(bool enabled) {
     if (_isJa) return enabled ? '5分グループ表示 オン' : '5分グループ表示 オフ';
     if (_isZhHans) return enabled ? '5分钟分组 开' : '5分钟分组 关';

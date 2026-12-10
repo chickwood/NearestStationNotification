@@ -231,6 +231,11 @@ class _HistoryPageState extends ResetableState<HistoryPage>
 
   Future<void> _selectDateOrMonth(int picked) async {
     _loadGeneration++;
+    if (_fadeScrollController.hasClients) {
+      _fadeScrollController.jumpTo(
+        _fadeScrollController.position.minScrollExtent,
+      );
+    }
     setState(() {
       _selectedDateOrMonth = picked;
       _monthCache = null;
@@ -633,6 +638,7 @@ class _HistoryPageState extends ResetableState<HistoryPage>
     final mergeView = monthCache.mergeView;
     return Expanded(
       child: OverflowScrollHintWidget(
+        key: ValueKey(_selectedDateOrMonth),
         controller: _fadeScrollController,
         child: CustomScrollView(
           controller: _fadeScrollController,

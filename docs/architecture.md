@@ -810,9 +810,9 @@ ZIP 限制与规则：
 - `AppBarAction` / `AppBarMenu`：AppBar 动作按钮与菜单按钮的统一封装（白色图标、浅蓝禁用色、40×40 命中区）；仅负责外观与交互尺寸，不读取业务状态。
 - `BackgroundTask`：Android 后台任务包裹层，`keepBackgroundTask` 由 HomePage 按运行状态传入。
 - `ResetableState`：页面 `State` 基类，提供 `resetState()`；供订阅 `ValueNotifier` 的页面做局部刷新，不持有业务数据。
-- `OverflowScrollHintWidget`：HomePage 站点列表与 HistoryPage 历史列表的内容溢出提示；内容溢出后在底部短暂显示纯视觉向下箭头，用户开始滚动或 2.4 秒超时后淡出。
+- `OverflowScrollHintWidget`：HomePage 站点列表与 HistoryPage 历史列表的内容溢出提示；内容溢出后在底部短暂显示纯视觉向上双箭头，短暂显示后淡出，用户开始滚动时提前淡出。
   - 根据 `ScrollMetricsNotification` 在布局后检测 `maxScrollExtent > minScrollExtent`，异步内容增长跨过视口时也能触发。
-  - HomePage 在每次从不溢出转为溢出时提示，覆盖定位结果由少变多；HistoryPage 每次新建页面最多提示一次。
+  - HomePage 在每次从不溢出转为溢出时提示，覆盖定位结果由少变多；HistoryPage 每次新打开页面及切换日期 / 月份后均重新检测并提示一次。
   - 箭头忽略指针事件并排除读屏语义，不拦截列表滚动；不负责滚动定位、列表数据与布局。
 
 ---
