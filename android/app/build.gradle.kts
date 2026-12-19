@@ -18,7 +18,8 @@ android {
     // the Flutter Gradle plugin.
     // To change from these defaults, make your changes in this file.
     compileSdk = 37
-    ndkVersion = flutter.ndkVersion
+    compileSdkMinor = 2
+    // ndkVersion = flutter.ndkVersion
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -27,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "name.w57.nearest_station_notification"
+        applicationId = namespace
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 30
@@ -84,6 +85,10 @@ kotlin {
     }
 }
 
-dependencies { coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5") }
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+}
 
-flutter { source = "../.." }
+flutter {
+    source = "../.."
+}
