@@ -17,14 +17,10 @@ android {
     // Any value starting with "flutter." gets its value from
     // the Flutter Gradle plugin.
     // To change from these defaults, make your changes in this file.
-    compileSdk = 37
-    compileSdkMinor = 2
-    // ndkVersion = flutter.ndkVersion
-
-    compileOptions {
-        isCoreLibraryDesugaringEnabled = true
-        sourceCompatibility = JavaVersion.VERSION_25
-        targetCompatibility = JavaVersion.VERSION_25
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
     }
 
     defaultConfig {
@@ -75,6 +71,12 @@ android {
                 "proguard-rules.pro",
             )
         }
+    }
+
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 }
 
