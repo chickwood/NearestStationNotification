@@ -21,13 +21,15 @@ class OverflowScrollHintWidget extends StatefulWidget {
 
 class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
     with SingleTickerProviderStateMixin {
-  static const _hintDuration = Duration(milliseconds: 1900);
+  static const _hintDuration = Duration(milliseconds: 2850);
   static const _fadeDuration = Duration(milliseconds: 250);
   static const _motionDuration = Duration(milliseconds: 1000);
   static const _scrollThreshold = 0.5;
+  static const _startOffsetFraction = 0.16;
+  static const _endOffsetFraction = 0.24;
 
   late final AnimationController _motionController;
-  late final Animation<double> _verticalOffset;
+  late final Animation<double> _motionProgress;
   late final Animation<double> _motionOpacity;
   Timer? _hintTimer;
   bool _isOverflowing = false;
@@ -42,8 +44,9 @@ class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
       vsync: this,
       duration: _motionDuration,
     );
-    _verticalOffset = Tween<double>(begin: 0, end: -64).animate(
-      CurvedAnimation(parent: _motionController, curve: Curves.easeInOut),
+    _motionProgress = CurvedAnimation(
+      parent: _motionController,
+      curve: Curves.easeInOut,
     );
     _motionOpacity = TweenSequence<double>([
       TweenSequenceItem(
@@ -51,9 +54,9 @@ class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
           begin: 0,
           end: 1,
         ).chain(CurveTween(curve: Curves.easeOut)),
-        weight: 12,
+        weight: 10,
       ),
-      TweenSequenceItem(tween: ConstantTween<double>(1), weight: 58),
+      TweenSequenceItem(tween: ConstantTween<double>(1), weight: 60),
       TweenSequenceItem(
         tween: Tween<double>(
           begin: 1,
@@ -138,51 +141,66 @@ class _OverflowScrollHintWidgetState extends State<OverflowScrollHintWidget>
 
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: (notification) {
-        if (notification.depth == 0) _scheduleOverflowCheck();
-        return false;
-      },
-      child: Stack(
-        children: [
-          Positioned.fill(child: widget.child),
-          Positioned.fill(
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: AnimatedOpacity(
-                    opacity: _hintVisible ? 1 : 0,
-                    duration: _fadeDuration,
-                    child: AnimatedBuilder(
-                      animation: _motionController,
-                      child: Icon(
-                        Icons.keyboard_double_arrow_up,
-                        size: 40,
-                        color: Colors.grey.shade600,
-                        shadows: [
-                          Shadow(
-                            color: Colors.white,
-                            blurRadius: 8,
-                            offset: Offset.zero,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final height = constraints.hasBoundedHeight
+            ? constraints.maxHeight
+            : 0.0;
+
+        return NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) {
+            if (notification.depth == 0) _scheduleOverflowCheck();
+            return false;
+          },
+          child: Stack(
+            children: [
+              Positioned.fill(child: widget.child),
+              Positioned.fill(
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(
+                      child: AnimatedOpacity(
+                        opacity: _hintVisible ? 1 : 0,
+                        duration: _fadeDuration,
+                        child: AnimatedBuilder(
+                          animation: _motionController,
+                          child: Icon(
+                            Icons.keyboard_double_arrow_up,
+                            size: 40,
+                            color: Colors.grey.shade600,
+                            shadows: [
+                              Shadow(
+                                color: Colors.white,
+                                blurRadius: 8,
+                                offset: Offset.zero,
+                              ),
+                            ],
                           ),
-                        ],
-                      ),
-                      builder: (_, child) => Opacity(
-                        opacity: _motionOpacity.value,
-                        child: Transform.translate(
-                          offset: Offset(0, _verticalOffset.value),
-                          child: child,
+                          builder: (_, child) {
+                            final fraction =
+                                _startOffsetFraction +
+                                (_endOffsetFraction - _startOffsetFraction) *
+                                    _motionProgress.value;
+
+                            return Opacity(
+                              opacity: _motionOpacity.value,
+                              child: Transform.translate(
+                                offset: Offset(0, -height * fraction),
+                                child: child,
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
