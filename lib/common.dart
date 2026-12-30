@@ -318,8 +318,9 @@ class Common {
         dLongitude > -Common.nearCoord;
   }
 
-  static double radians(double degrees) {
-    return degrees * _degreesToRadians;
+  /// [offset]：从 [degrees] 中扣除的基准角（度），如罗盘以北为 0° 时画布需扣除 90°
+  static double radians(double degrees, {double offset = 0.0}) {
+    return (degrees - offset) * _degreesToRadians;
   }
 
   static double bearing(

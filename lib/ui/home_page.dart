@@ -17,10 +17,11 @@ import '../service/settings_save_service.dart';
 import 'history_page.dart';
 import 'info_page.dart';
 import 'settings_page.dart';
+import 'station_compass_page.dart';
+import 'station_list_page.dart';
 import 'widgets/app_bar_action.dart';
 import 'widgets/app_bar_menu.dart';
 import 'widgets/background_task_widget.dart';
-import 'widgets/overflow_scroll_hint_widget.dart';
 import 'widgets/resetable_state.dart';
 
 class HomePage extends StatefulWidget {
@@ -44,9 +45,7 @@ class _HomePageState extends ResetableState<HomePage>
   late final HistoryBackupService _historyBackupService;
   late final HistoryArchiveService _historyArchiveService;
 
-  int _positionVisibility = 0; // 坐标显示/关闭
-
-  final ScrollController _fadeScrollController = ScrollController();
+  int _viewIndex = 0; // 0: 列表页, 1: 罗盘页（纯内存状态）
 
   @override
   void initState() {
@@ -97,8 +96,6 @@ class _HomePageState extends ResetableState<HomePage>
     _coordinator?.removeLocationResultHandler(_handleLocationResultReceived);
     _coordinator?.removeRunningStatusHandler(_handleRunningStatusChanged);
     _coordinator?.stop();
-
-    _fadeScrollController.dispose();
 
     super.dispose();
   }
@@ -159,16 +156,13 @@ class _HomePageState extends ResetableState<HomePage>
           // ),
           title: Text(l10n.appTitle),
           actions: [
-            // 定位详细显示切换
+            // 列表 / 罗盘视图切换
             if (_coordinator!.runningStatus == RunningStatus.running)
               AppBarAction(
-                onPressed: _switchPositionVisibility,
-                icon: _positionVisibility > 0
+                onPressed: _switchView,
+                icon: _viewIndex == 0
                     ? const Icon(Icons.near_me)
-                    : const Icon(Icons.near_me_disabled),
-                color: _positionVisibility == 1
-                    ? const Color(0xFFA0C0FF)
-                    : Colors.white,
+                    : const Icon(Icons.view_list),
               ),
             // 开始/停止
             AppBarAction(
@@ -244,13 +238,25 @@ class _HomePageState extends ResetableState<HomePage>
               child: SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
+                  child: IndexedStack(
+                    index: _viewIndex,
                     children: [
-                      if (_coordinator!.runningStatus ==
-                              RunningStatus.running &&
-                          _positionVisibility > 0)
-                        ..._buildPositionResult(l10n), // 位置信息: リストの上、可隐藏
-                      _buildStationResultsExpanded(l10n), // 车站列表: リスト部分のみスクロール
+                      StationListPage(
+                        stationResults: _coordinator!.stationResults,
+                        runningStatus: _coordinator!.runningStatus,
+                        stationManager: _stationManager!,
+                        stationCount: _settingsManager!.stationCount,
+                        archiving: _historyArchiveService.busy.value,
+                      ),
+                      StationCompassPage(
+                        positionResult: _coordinator!.positionResult,
+                        stationResults:
+                            _coordinator!.stationResults ??
+                            const <StationResult>[],
+                        runningStatus: _coordinator!.runningStatus,
+                        settingsManager: _settingsManager!,
+                        onHeadingUpChanged: _changeCompassHeadingUp,
+                      ),
                     ],
                   ),
                 ),
@@ -337,6 +343,7 @@ class _HomePageState extends ResetableState<HomePage>
   Future<void> _start() async {
     if (_settingsManager == null) return;
 
+    setState(() => _viewIndex = 0);
     await _coordinator?.start();
     // 按钮外观变更
     // 在 service 内部由 init 绑定的 onRunningStatusChanged 触发
@@ -354,10 +361,18 @@ class _HomePageState extends ResetableState<HomePage>
     // });
   }
 
-  void _switchPositionVisibility() {
-    setState(() {
-      _positionVisibility = (_positionVisibility + 1) % 3;
-    });
+  void _switchView() {
+    setState(() => _viewIndex = _viewIndex == 0 ? 1 : 0);
+  }
+
+  /// 罗盘页朝向模式写回：保存结果由 _handleSettingsSaveResultNotified 统一处理
+  void _changeCompassHeadingUp(bool headingUp) {
+    if (_settingsManager!.compassHeadingUp == headingUp) return;
+    unawaited(
+      _settingsSaveService.save(
+        _settingsManager!.copyWith(compassHeadingUp: headingUp),
+      ),
+    );
   }
 
   // ── Toast ──────────────────────────────────────────────────────
@@ -510,331 +525,6 @@ class _HomePageState extends ResetableState<HomePage>
           _eventManager!,
           _infoImportService,
         ),
-      ),
-    );
-  }
-
-  // ── Station results (expanded) ────────────────────────────────────────────────
-
-  Widget _buildStationResultsExpanded(L10n l10n) {
-    if (_historyArchiveService.busy.value) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              l10n.historyArchiving,
-              style: const TextStyle(color: Colors.grey),
-            ),
-            Text(
-              l10n.historyArchivingForLongtime,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (_stationManager!.count <= 0) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Text(
-          l10n.countStations(0),
-          style: const TextStyle(color: Colors.grey),
-        ),
-      );
-    }
-
-    if (_coordinator!.runningStatus == RunningStatus.stopped) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(l10n.notStarted, style: const TextStyle(color: Colors.grey)),
-            Text(l10n.tapToStart, style: const TextStyle(color: Colors.grey)),
-            if (_stationManager!.isSampleData) ...[
-              const SizedBox(height: 4),
-              Text(
-                l10n.sampleInformationGuide,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.grey),
-              ),
-            ],
-          ],
-        ),
-      );
-    }
-
-    if (_coordinator!.runningStatus == RunningStatus.starting) {
-      return Align(
-        alignment: Alignment.topCenter,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              l10n.waitingForLocation,
-              style: const TextStyle(color: Colors.grey),
-            ),
-            Text(
-              l10n.waitingForLongtime,
-              style: const TextStyle(color: Colors.grey),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            l10n.nearbyStations,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: OverflowScrollHintWidget(
-                controller: _fadeScrollController,
-                repeatOnOverflow: true,
-                child: ListView.separated(
-                  controller: _fadeScrollController,
-                  itemCount: _coordinator!.stationResults!.length,
-                  itemBuilder: (_, index) {
-                    final stationResult = _coordinator!.stationResults![index];
-
-                    return _StationTile(
-                      index: index,
-                      name: stationResult.name ?? '',
-                      distance: stationResult.distanceInUnit,
-                      direction: l10n.direction(stationResult.bearingIndex),
-                      part: _settingsManager!.stationCount.part(index),
-                    );
-                  },
-                  separatorBuilder: (_, _) {
-                    return const SizedBox(height: 4);
-                  },
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ── Position result ────────────────────────────────────────────────
-
-  List<Widget> _buildPositionResult(L10n l10n) {
-    return [
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            _positionVisibility == 1
-                ? l10n.currentLocation
-                : l10n.currentLocationStatus,
-            style: const TextStyle(fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          _PositionRow(
-            labelL: l10n.latitude,
-            valueL: _coordinator!.positionResult!.latitude.toStringAsFixed(6),
-            labelR: l10n.longitude,
-            valueR: _coordinator!.positionResult!.longitude.toStringAsFixed(6),
-          ),
-          if (_positionVisibility == 2) ...[
-            const SizedBox(height: 4),
-            _PositionRow(
-              labelL: l10n.speed,
-              valueL: _coordinator!.positionResult!.speedString,
-              labelR: l10n.accuracy,
-              valueR: _coordinator!.positionResult!.accuracyString,
-            ),
-            const SizedBox(height: 4),
-            _PositionRow(
-              labelL: l10n.heading,
-              valueL: l10n.direction(
-                _coordinator!.positionResult!.headingIndex,
-              ),
-              labelR: l10n.timestamp,
-              valueR: _coordinator!.positionResult!.timeString,
-            ),
-          ],
-        ],
-      ),
-      const SizedBox(height: 12),
-    ];
-  }
-}
-
-// ── Position row ─────────────────────────────────────────────────
-class _PositionRow extends StatelessWidget {
-  final String labelL;
-  final String valueL;
-  final String labelR;
-  final String valueR;
-
-  const _PositionRow({
-    required this.labelL,
-    required this.valueL,
-    required this.labelR,
-    required this.valueR,
-  });
-
-  @override
-  Widget build(Object context) {
-    return Row(
-      children: [
-        _PositionCell(label: labelL, value: valueL),
-        const SizedBox(width: 8),
-        _PositionCell(label: labelR, value: valueR),
-      ],
-    );
-  }
-}
-
-// ── Position cell ─────────────────────────────────────────────────
-
-class _PositionCell extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _PositionCell({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              label,
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 12.0),
-            ),
-            Text(
-              value,
-              style: TextStyle(
-                color: Colors.grey.shade800,
-                fontSize: 12.0,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Station tile ─────────────────────────────────────────────────
-
-class _StationTile extends StatelessWidget {
-  final int index;
-  final String name;
-  final String distance;
-  final String direction;
-  final StationCountPart part;
-
-  const _StationTile({
-    required this.index,
-    required this.name,
-    required this.distance,
-    required this.direction,
-    required this.part,
-  });
-
-  // part → 配色（边框深一档 / 填充浅一档）
-  static final _partBorderColors = <StationCountPart, Color>{
-    StationCountPart.friend: Colors.grey.shade300,
-    StationCountPart.event: const Color(0xFFB8D8FF),
-    StationCountPart.radar: const Color(0xFFC0E8CC),
-    StationCountPart.natsume: const Color(0xFFFFF0B0),
-  };
-  static final _partFillColors = <StationCountPart, Color>{
-    StationCountPart.friend: Colors.grey.shade200,
-    StationCountPart.event: const Color(0xFFDCECFF),
-    StationCountPart.radar: const Color(0xFFE0F4E8),
-    StationCountPart.natsume: const Color(0xFFFFF9E0),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final isNearest = index == 0;
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: isNearest ? 8 : 6,
-      ),
-      decoration: BoxDecoration(
-        color: isNearest ? const Color(0xFFDCECFF) : Colors.white,
-        border: Border.all(
-          color: isNearest ? const Color(0xFF4080FF) : _partBorderColors[part]!,
-        ),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 20,
-            height: 20,
-            decoration: BoxDecoration(
-              color: isNearest
-                  ? const Color(0xFF4080FF)
-                  : _partFillColors[part]!,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                '${index + 1}',
-                style: TextStyle(
-                  color: isNearest ? Colors.white : Colors.grey.shade800,
-                  fontSize: 12.0,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              name,
-              style: TextStyle(
-                color: Colors.grey.shade800,
-                fontSize: 12.0,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ),
-          Container(
-            height: 20,
-            width: 104,
-            // padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(
-              color: isNearest
-                  ? const Color(0xFF4080FF)
-                  : _partFillColors[part]!,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Center(
-              child: Text(
-                '$direction $distance',
-                style: TextStyle(
-                  color: isNearest ? Colors.white : Colors.grey.shade800,
-                  fontSize: 12.0,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

@@ -10,6 +10,7 @@ class _Keys {
   // static const notificationMode = 'settings_notification_mode';
   static const historyEnabled = 'settings_history_enabled';
   static const historyMergeView = 'settings_history_merge_view';
+  static const compassHeadingUp = 'settings_compass_heading_up';
 }
 
 // ── 消费者ごとの設定ビュー ─────────────────────────────────────────
@@ -31,6 +32,7 @@ class SettingsManager {
   // NotificationMode notificationMode;
   bool historyEnabled;
   bool historyMergeView;
+  bool compassHeadingUp;
 
   SettingsManager._({
     this.stationCount = StationCount.game,
@@ -38,6 +40,7 @@ class SettingsManager {
     // this.notificationMode = NotificationMode.location,
     this.historyEnabled = false,
     this.historyMergeView = false,
+    this.compassHeadingUp = false,
   });
 
   /// LocationProcessor 向けの読み取り専用ビュー
@@ -50,7 +53,7 @@ class SettingsManager {
 
   @override
   String toString() {
-    return "station_count: ${stationCount.count}, location_interval: ${locationInterval.milliseconds}, history_enabled: $historyEnabled, history_merge_view: $historyMergeView";
+    return "station_count: ${stationCount.count}, location_interval: ${locationInterval.milliseconds}, history_enabled: $historyEnabled, history_merge_view: $historyMergeView, compass_heading_up: $compassHeadingUp";
   }
 
   // 从 SharedPreferences 读取
@@ -63,6 +66,7 @@ class SettingsManager {
       // prefs.getInt(_Keys.notificationMode) ?? NotificationMode.location.index,
       prefs.getBool(_Keys.historyEnabled) ?? false,
       prefs.getBool(_Keys.historyMergeView) ?? false,
+      prefs.getBool(_Keys.compassHeadingUp) ?? false,
     ]);
   }
 
@@ -75,6 +79,7 @@ class SettingsManager {
     // await prefs.setInt(_Keys.notificationMode, notificationMode.index);
     await prefs.setBool(_Keys.historyEnabled, historyEnabled);
     await prefs.setBool(_Keys.historyMergeView, historyMergeView);
+    await prefs.setBool(_Keys.compassHeadingUp, compassHeadingUp);
   }
 
   // 値の同一判定（未保存変更の有無に使用）
@@ -82,7 +87,8 @@ class SettingsManager {
       stationCount == other.stationCount &&
       locationInterval == other.locationInterval &&
       historyEnabled == other.historyEnabled &&
-      historyMergeView == other.historyMergeView;
+      historyMergeView == other.historyMergeView &&
+      compassHeadingUp == other.compassHeadingUp;
 
   // 复制（用于弹窗内的临时副本）
   SettingsManager copyWith({
@@ -91,6 +97,7 @@ class SettingsManager {
     // NotificationMode? notificationMode,
     bool? historyEnabled,
     bool? historyMergeView,
+    bool? compassHeadingUp,
   }) {
     return SettingsManager.fromTransferable([
       stationCount?.index ?? this.stationCount.index,
@@ -98,6 +105,7 @@ class SettingsManager {
       // notificationMode?.index ?? this.notificationMode.index,
       historyEnabled ?? this.historyEnabled,
       historyMergeView ?? this.historyMergeView,
+      compassHeadingUp ?? this.compassHeadingUp,
     ]);
   }
 
@@ -121,5 +129,6 @@ class SettingsManager {
     //         NotificationMode.location,
     historyEnabled: data.length > 2 && data[2] == true,
     historyMergeView: data.length > 3 && data[3] == true,
+    compassHeadingUp: data.length > 4 && data[4] == true,
   );
 }

@@ -287,6 +287,24 @@ class L10n {
     return 'Merge repeat switches within 5 minutes';
   }
 
+  String get settingsCompassHeading {
+    if (_isJa) return 'コンパスの向き';
+    if (_isZhHans) return '罗盘朝向模式';
+    return 'Compass heading mode';
+  }
+
+  String get compassNorthUp {
+    if (_isJa) return '北固定';
+    if (_isZhHans) return '正北固定';
+    return 'North up';
+  }
+
+  String get compassHeadingUp {
+    if (_isJa) return '進行方向固定';
+    if (_isZhHans) return '朝向向上';
+    return 'Heading up';
+  }
+
   String get settingsNotice {
     if (_isJa) {
       return '位置情報サービスの頻繁な再起動を避けるため、設定の変更はすぐには反映されません。\n'

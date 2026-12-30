@@ -8,6 +8,8 @@ import '../manager/settings_manager.dart';
 import '../service/settings_save_service.dart';
 import 'widgets/app_bar_action.dart';
 import 'widgets/resetable_state.dart';
+import 'widgets/segmented_row_widget.dart';
+import 'widgets/switch_row_widget.dart';
 
 // ── Settings Page ─────────────────────────────────────────────────
 
@@ -137,7 +139,7 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                _SegmentedRow<StationCount>(
+                SegmentedRowWidget<StationCount>(
                   values: const [StationCount.game, StationCount.max],
                   selected: _draft.stationCount,
                   labelOf: (v) => v.label,
@@ -151,7 +153,7 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                _SegmentedRow<LocationInterval>(
+                SegmentedRowWidget<LocationInterval>(
                   values: LocationInterval.values,
                   selected: _draft.locationInterval,
                   labelOf: (v) => l10n.settingsLocationIntervalLabel(v.seconds),
@@ -166,7 +168,7 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
-                _SwitchRow(
+                SwitchRowWidget(
                   label: l10n.settingsHistoryEnabled,
                   value: _draft.historyEnabled,
                   onChanged: (v) => setState(() {
@@ -177,13 +179,29 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
                   }),
                 ),
                 const SizedBox(height: 4),
-                _SwitchRow(
+                SwitchRowWidget(
                   label: l10n.settingsHistoryMergeView,
                   value: _draft.historyEnabled && _draft.historyMergeView,
                   onChanged: (v) => setState(() {
                     _draft = _draft.copyWith(historyMergeView: v);
                   }),
                   enabled: _draft.historyEnabled,
+                ),
+                const SizedBox(height: 12),
+                // ── 罗盘朝向模式 ────────────────────────────────────
+                Text(
+                  l10n.settingsCompassHeading,
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                SegmentedRowWidget<bool>(
+                  values: const [false, true],
+                  selected: _draft.compassHeadingUp,
+                  labelOf: (v) =>
+                      v ? l10n.compassHeadingUp : l10n.compassNorthUp,
+                  onChanged: (v) => setState(
+                    () => _draft = _draft.copyWith(compassHeadingUp: v),
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Padding(
@@ -221,116 +239,6 @@ class _SettingsPageState extends ResetableState<SettingsPage> {
               ],
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Segmented row（汎用）─────────────────────────────────────────
-
-class _SegmentedRow<T> extends StatelessWidget {
-  final List<T> values;
-  final T selected;
-  final String Function(T) labelOf;
-  final ValueChanged<T> onChanged;
-
-  const _SegmentedRow({
-    required this.values,
-    required this.selected,
-    required this.labelOf,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.grey.shade200,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: values.map((v) {
-          final isSelected = v == selected;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onChanged(v),
-              child: Container(
-                height: 38,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? const Color(0xFF4080FF)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  labelOf(v),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isSelected ? Colors.white : Colors.grey.shade800,
-                    fontSize: 12.0,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-}
-
-class _SwitchRow extends StatelessWidget {
-  final String label;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  final bool enabled;
-
-  const _SwitchRow({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-    this.enabled = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final active = enabled && value;
-
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: enabled ? () => onChanged(!value) : null,
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: enabled ? Colors.grey.shade800 : Colors.grey,
-                  fontSize: 12.0,
-                ),
-              ),
-            ),
-            SizedBox(
-              height: 20.0,
-              child: Transform.scale(
-                scale: 0.75,
-                alignment: Alignment.centerRight,
-                child: Switch(
-                  value: active,
-                  activeTrackColor: const Color(0xFF4080FF),
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  onChanged: enabled ? onChanged : null,
-                ),
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -48,7 +48,9 @@ Test
 | 文件 | 职责 |
 |---|---|
 | `lib/main.dart` | 应用引导：注入包名、注册 ADDITIONAL_NOTICE 许可证、创建 `StyledToast` / `MaterialApp` |
-| `lib/ui/home_page.dart` | 主 UI、生命周期、初始化编排、Service 持有与结果处理、页面入口 |
+| `lib/ui/home_page.dart` | 主 UI 外壳、生命周期、初始化编排、Service 持有与结果处理、AppBar 页面入口、列表 / 罗盘视图切换 |
+| `lib/ui/station_list_page.dart` | 主页列表视图：车站列表、运行空态与归档 / 未加载提示，作为 HomePage 主体子页 |
+| `lib/ui/station_compass_page.dart` | 主页罗盘视图：完整定位详情、8 方向罗盘、朝向模式切换与圈外最近车站标记 |
 | `lib/coordinator.dart` | 业务流程协调、权限请求、定位结果补全与广播、运行状态机、公开 HistoryConsumer |
 | `lib/consumer/notification_consumer.dart` | 通知常驻消费者：接收定位结果广播并更新系统通知 |
 | `lib/consumer/history_consumer.dart` | 历史常驻消费者：切换判定、开关与补记、pending 缓冲、10 条 / 首条起算 5 分钟的批量落盘 |
@@ -71,6 +73,8 @@ Test
 | `lib/ui/widgets/app_bar_menu.dart` | `AppBarMenu`：AppBar 菜单按钮的统一封装 |
 | `lib/ui/widgets/background_task_widget.dart` | `BackgroundTask`：Android 后台任务包裹层 |
 | `lib/ui/widgets/overflow_scroll_hint_widget.dart` | `OverflowScrollHintWidget`：内容溢出时短暂显示底部向下箭头，滚动或超时后淡出 |
+| `lib/ui/widgets/segmented_row_widget.dart` | `SegmentedRowWidget`：分段选择行，供 SettingsPage 与 StationCompassPage 使用 |
+| `lib/ui/widgets/switch_row_widget.dart` | `SwitchRowWidget`：带开关的设置行，供 SettingsPage 使用 |
 | `lib/ui/widgets/resetable_state.dart` | `ResetableState`：页面局部刷新基类 |
 | `lib/l10n.dart` | 中 / 日 / 英文本、locale 严格解析 |
 | `lib/common.dart` | 常量、几何计算、数据类与枚举 |
@@ -100,6 +104,8 @@ lib/
 │   └── history_archive_service.dart
 └── ui/
     ├── home_page.dart
+    ├── station_list_page.dart
+    ├── station_compass_page.dart
     ├── settings_page.dart
     ├── info_page.dart
     ├── license_page.dart
@@ -201,11 +207,14 @@ lib/
 
 HomePage 另持有 SettingsManager，并将其传入 Coordinator；Coordinator 再向 LocationProcessor 传 `processorSettingsManager`、向 HistoryConsumer 传 `historySettingsManager`；HistoryPage 由 HomePage 三点菜单直接打开并注入 `HistorySettingsManager` 视图与 `historyMergeView` 写回回调，不依赖 Coordinator；
 BackgroundTask 包裹 HomePage（Android only）。
+HomePage 以 `IndexedStack` 承载 StationListPage 与 StationCompassPage 两个主体子页，并向两者下发运行状态、定位结果与显示所需设置；列表 / 罗盘视图状态只保存在 HomePage 内存中，不写入持久化。
 ```
 
 约束：
 
 - SearchEngine 是 LocationProcessor 的内部依赖。
+- StationListPage 与 StationCompassPage 不是独立路由，不依赖 Coordinator、GPS 或权限逻辑；只消费 HomePage 传入的数据与回调。StationCompassPage 的朝向模式经 SettingsSaveService 持久化并回写 HomePage。
+- 罗盘页不接入磁力计 / 方向传感器，不引入外部罗盘依赖；设备朝向暂用 `PositionResult.heading`，静止或无效时回退正北固定 + 中心圆点。
 - SettingsManager 只通过两个只读视图对外：`processorSettingsManager`（`stationCount` / `locationInterval`）与 `historySettingsManager`（`historyEnabled` / `historyMergeView`）；LocationProcessor 与 HistoryConsumer 不持有 SettingsManager 本体。
 - StationManager 是共享 Repository；HomePage、LocationProcessor、SearchEngine、Coordinator、InfoImportService、InfoPage、LicenseListPage 均可依赖。
 - EventManager 是活动数据来源，独立于定位结果流；HomePage、Coordinator、InfoPage、LicenseListPage 可直接依赖。
@@ -258,12 +267,15 @@ BackgroundTask 包裹 HomePage（Android only）。
 - 归档期间在 AppBar 下方显示进度条，并在原「定位停止中 / 点击开始」位置显示归档提示；除 play 外按钮禁用，play 只取消归档
 - 设置入口（HomePage 三点菜单 → settings page：设置项编辑与保存）
 - 站点数据管理入口（HomePage 三点菜单 → info page：bin 信息 / 提示 / 导入 / 许可证入口）
+- 视图切换入口（AppBar）：仅 `running` 时显示 `Icons.near_me`，在列表页与罗盘页之间切换；列表页显示 `Icons.near_me`，罗盘页显示列表图标
+- 主体视图状态：纯内存的列表 / 罗盘状态，默认列表；定位停止时若当前位于罗盘页则保留罗盘页，再次启动定位初始视图重置为列表；应用被系统杀死或重启后默认列表
+- 列表内容由 StationListPage 承担；原位置三态显示（`_positionVisibility`）移除，完整定位详情改由 StationCompassPage 展示，HomePage 不再保存位置显示三态状态
 - 历史入口（HomePage 三点菜单 → HistoryPage，打开今天）；`historyEnabled` 关闭时该菜单项禁用
 - 向 HistoryPage 提供 `historyMergeView` 写回回调，经 SettingsSaveService 持久化并触发 `Coordinator.changeSettings`
 - 示例数据引导提示（stopped 且为示例数据时）
 - 通过 Coordinator 的 handler 触发 UI 重建，并通过 getter 读取当前结果和运行状态
 - 向 BackgroundTask 提供 `Coordinator.runningStatus != RunningStatus.stopped` 的 keepBackgroundTask
-- 坐标详情三态显示切换（隐藏 / 经纬度 / 经纬度 + 速度、精度、方向、时刻）
+- 向 StationCompassPage 传入 `PositionResult?` / `List<StationResult>` / `RunningStatus` / `SettingsManager` / `SettingsSaveService`，并把设置保存结果回写自身与 Coordinator
 - 初始化失败时 `debugPrint` 并显示错误 Toast
 
 可直接使用：
@@ -280,6 +292,52 @@ BackgroundTask 包裹 HomePage（Android only）。
 - Notification
 - 权限
 - 数据解析与写盘
+
+---
+
+### StationListPage（定义于 `ui/station_list_page.dart`）
+
+职责：
+
+- HomePage 的列表主体子页，承接原 HomePage 内的车站列表与运行提示：
+  - 归档中提示、`StationManager.count <= 0` 提示、stopped 的未开始 / 点击开始 / 示例数据提示、starting 的等待提示
+  - running 时的「附近车站」标题、车站列表与 `OverflowScrollHintWidget`
+- 列表自身持有滚动控制器；由 HomePage 的 `IndexedStack` 保留页面与滚动状态
+- 由 HomePage 传入运行状态、`stationResults`、`StationCount`、归档状态等显示数据
+
+不负责：
+
+- 位置详情显示（已迁至 StationCompassPage）
+- Coordinator / Manager 持有、GPS、搜索、通知、持久化
+
+---
+
+### StationCompassPage（定义于 `ui/station_compass_page.dart`）
+
+职责：
+
+- HomePage 的罗盘主体子页，布局为：上方完整定位详情，下方罗盘主体
+- 定位详情：running 时完整显示经纬度、速度、精度、朝向（Direction）、时刻；不再使用三态切换；stopped 时清空
+- 罗盘：
+  - 外圈仅绘制 8 方向刻度与标签（经 `L10n.direction(Direction)` 按当前语言显示，英文为 `N` / `NE` / `E` / `SE` / `S` / `SW` / `W` / `NW`，中 / 日为对应译名），不绘制同心雷达环
+  - 中心箭头 `Icons.near_me` 需补偿图标默认指向的 `-pi / 4`
+  - 正北固定（默认）：表盘不动，中心箭头按 heading 旋转，圈外车站按各自 bearing 排布
+  - 朝向向上：中心箭头固定朝上，表盘与圈外车站整体按 `-heading` 旋转
+  - 朝向模式保存到 `SettingsManager`（`compassHeadingUp`）；罗盘页与 SettingsPage 都可修改，通过 `SettingsSaveService` 持久化
+- 朝向数据：
+  - 本期不接入磁力计 / 方向传感器；设备朝向使用 `PositionResult.heading`，通过现有低速判定（如 `headingIndex == Direction.staying`）判断有效性
+  - heading 有效时按模式旋转；静止 / 无效 / stopped 时中心改为圆点图标，heading 按 0 处理，表盘与车站不旋转（朝向向上视觉回退为正北固定）
+- 圈外车站：
+  - 直接使用 `StationResult` 的名称、距离与 bearing，不使用 Mock 数据模型
+  - 显示数量上限为 `Common.leastCount`，实际不超过 `stationResults.length`（`stationCount.count` 最小为 18，无需再参与限制）
+  - 文本标签保持水平，不随表盘旋转而倒置
+  - 不实现底部选中卡片，不响应标记 / 站名点击
+- stopped 时清空定位详情与圈外车站标记，罗盘仍正常显示
+
+不负责：
+
+- Coordinator / GPS / 权限 / 通知 / 持久化实现
+- 磁力计、方向传感器与外部罗盘依赖
 
 ---
 
@@ -482,7 +540,7 @@ schema：
 
 职责：
 
-- 保存站点检出数量（`StationCount`）、定位间隔（`LocationInterval`）与历史记录开关
+- 保存站点检出数量（`StationCount`）、定位间隔（`LocationInterval`）、历史记录开关与罗盘朝向模式
 - 通过 SharedPreferences 持久化：
 
 | 键 | 值 |
@@ -491,14 +549,16 @@ schema：
 | `settings_location_interval` | `LocationInterval.index` |
 | `settings_history_enabled` | bool |
 | `settings_history_merge_view` | bool |
+| `settings_compass_heading_up` | bool（true=朝向向上，false=正北固定） |
 
 - 读取时对越界索引回退默认值（`StationCount.game` / `LocationInterval.s1`）；布尔键缺失回退 false
-- `copyWith()` 生成 SettingsPage 草稿，也用于 HistoryPage 分组开关写回；`save()` 写入全部键
+- `copyWith()` 生成 SettingsPage 草稿，也用于 HistoryPage 分组开关写回与罗盘页朝向模式写回；`save()` 写入全部键
 - `processorSettingsManager` 向 LocationProcessor 暴露 `stationCount` / `locationInterval`；`historySettingsManager` 向历史功能暴露 `historyEnabled` / `historyMergeView`，二者均为不可变的命名记录
 - `historyEnabled` 控制记录；历史关闭时设置页禁用并清除 `historyMergeView`（取消勾选），历史开启时才可配置 `historyMergeView`
-- `fromTransferable()` 位置约定：`data[0]` stationCount、`data[1]` locationInterval、`data[2]` historyEnabled、`data[3]` historyMergeView
+- `compassHeadingUp` 同时供 StationCompassPage 与 SettingsPage 读取和修改，默认正北固定
+- `fromTransferable()` 位置约定：`data[0]` stationCount、`data[1]` locationInterval、`data[2]` historyEnabled、`data[3]` historyMergeView、`data[4]` compassHeadingUp（旧数据缺项时回退默认值）
 
-默认值：`StationCount.game`、`LocationInterval.s1`、`historyEnabled = false`、`historyMergeView = false`。
+默认值：`StationCount.game`、`LocationInterval.s1`、`historyEnabled = false`、`historyMergeView = false`、`compassHeadingUp = false`。
 
 ---
 
@@ -810,16 +870,17 @@ ZIP 限制与规则：
 - `AppBarAction` / `AppBarMenu`：AppBar 动作按钮与菜单按钮的统一封装（白色图标、浅蓝禁用色、40×40 命中区）；仅负责外观与交互尺寸，不读取业务状态。
 - `BackgroundTask`：Android 后台任务包裹层，`keepBackgroundTask` 由 HomePage 按运行状态传入。
 - `ResetableState`：页面 `State` 基类，提供 `resetState()`；供订阅 `ValueNotifier` 的页面做局部刷新，不持有业务数据。
-- `OverflowScrollHintWidget`：HomePage 站点列表与 HistoryPage 历史列表的内容溢出提示；内容溢出后在底部短暂显示纯视觉向上双箭头，短暂显示后淡出，用户开始滚动时提前淡出。
+- `OverflowScrollHintWidget`：StationListPage 站点列表与 HistoryPage 历史列表的内容溢出提示；内容溢出后在底部短暂显示纯视觉向上双箭头，短暂显示后淡出，用户开始滚动时提前淡出。
   - 根据 `ScrollMetricsNotification` 在布局后检测 `maxScrollExtent > minScrollExtent`，异步内容增长跨过视口时也能触发。
-  - HomePage 在每次从不溢出转为溢出时提示，覆盖定位结果由少变多；HistoryPage 每次新打开页面及切换日期 / 月份后均重新检测并提示一次。
+  - StationListPage 在每次从不溢出转为溢出时提示，覆盖定位结果由少变多；HistoryPage 每次新打开页面及切换日期 / 月份后均重新检测并提示一次。
   - 箭头忽略指针事件并排除读屏语义，不拦截列表滚动；不负责滚动定位、列表数据与布局。
 
 ---
 
 ### Pages
 
-- `SettingsPage`：独立路由，AppBar 左侧返回、右侧保存图标；编辑本地草稿，保存调用 `SettingsSaveService.save(_draft)`；订阅 `busy` 与 `last`，仅刷新自身；保存成功后不自动返回；含历史记录开关与合并展示设置
+- `SettingsPage`：独立路由，AppBar 左侧返回、右侧保存图标；编辑本地草稿，保存调用 `SettingsSaveService.save(_draft)`；订阅 `busy` 与 `last`，仅刷新自身；保存成功后不自动返回；含历史记录开关、合并展示设置与罗盘朝向模式设置
+- `StationListPage` / `StationCompassPage`：不是独立路由，作为 HomePage 主体子页由 `IndexedStack` 切换；列表 / 罗盘视图状态由 HomePage 持有，页面关闭即丢弃；不持有 Coordinator
 - `InfoPage`：独立路由，AppBar 左侧返回、右侧导入图标；显示车站数量 / 版本 / 大小与许可证入口、更新提示；订阅 `busy` 与 `last`，仅刷新自身；导入成功后不自动返回
 - `LicenseListPage` / `LicenseDetailPage`：独立路由；列表从 `LicenseRegistry` 聚合许可证，应用条目置底；`count > 0` 时显示车站数据信息；条目打开 `LicenseDetailPage`
 - `HistoryPage` 为独立路由：直接接收 HistoryConsumer、HistoryManager、HistoryBackupService、StationManager、已保存的 `HistorySettingsManager` 视图与 `historyMergeView` 写回回调；AppBar 分组开关与 Settings 共用同一持久化值
@@ -831,16 +892,19 @@ ZIP 限制与规则：
 
 页面入口（HomePage AppBar 右侧）：
 
+- 视图切换：仅 `RunningStatus.running` 显示；列表页显示 `Icons.near_me`，罗盘页显示列表图标，点击在列表 ↔ 罗盘间切换
 - 开始/停止：播放 / 停止按钮；归档期间点击播放只取消归档，不启动定位
 - 三点菜单（`more_vert`）：settings page / info page / HistoryPage（`historyEnabled` 关闭时禁用历史项）
 - 归档期间菜单禁用；play 可用
+- 停止 / starting 期间隐藏视图切换按钮；停止时保留当前页（若为罗盘则继续显示），再次启动定位初始视图重置为列表；不持久化
 
-入口按钮在 `starting` 中禁用，stopped / running 可用（changeXxx 本身任意状态可调用，禁用仅为既有 UI 策略）。
+入口按钮在 `starting` 中禁用，`stopped` / `running` 可用（视图切换仅 `running` 显示、`stopped` / `starting` 隐藏；changeXxx 本身任意状态可调用，禁用仅为既有 UI 策略）。
 
 settings page：
 
 - 负责设置项编辑（本地草稿 `_draft`）；保存时点击 AppBar 右侧保存图标，调用 `SettingsSaveService.save(_draft)`
 - 历史记录区块：记录总开关；历史关闭时 5 分钟合并展示不可用、取消勾选并使用与日期选择器不可选月/日相同的禁用样式，历史开启时可切换
+- 罗盘朝向模式区块：与罗盘页共用 `compassHeadingUp`，可设置正北固定 / 朝向向上，随草稿一起保存
 - 订阅 `SettingsSaveService.busy`：busy 期间禁用保存图标；页面通过 AppBar 左侧返回或系统返回离开，不使用 X、底部按钮栏或点击遮罩关闭
 - 订阅 `SettingsSaveService.last` 仅用于刷新自身状态；成功/失败都不自动返回
 - 不执行持久化、不弹 Toast、不接收 StationManager / EventManager 参数；仅接收 `SettingsManager` 与 `SettingsSaveService`
@@ -974,7 +1038,7 @@ Coordinator
         └──► active handlers（HomePage，仅前台接收）
                  │
                  ▼
-              UI 更新（HistoryPage 另经 Consumer 的 pendingRevision 合并所选日期）
+              UI 更新（HomePage 下发给 StationListPage / StationCompassPage；HistoryPage 另经 Consumer 的 pendingRevision 合并所选日期）
 ```
 
 原则：
@@ -1104,6 +1168,7 @@ Coordinator
 - 语言解析采用严格匹配：ja、en、zh-Hans（或 zh-CN），不做语言码级宽松回退，无匹配时回退 en。
 - MaterialApp 的 localeListResolutionCallback 与 HomePage.didChangeLocales 共用 L10n.resolve()，保证 UI 与通知的语言判定一致。
 - 8 方向标签按语言提供；静止时显示 `--`。
+- 罗盘页朝向模式名称与设置页对应设置项文案统一走 `L10n`（中 / 日 / 英）；表盘 8 方向标签复用 `L10n.direction(Direction)`，随语言变化。
 
 ---
 
